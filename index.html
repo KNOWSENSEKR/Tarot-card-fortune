@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>마인드코드 연애 타로 서비스</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .card { perspective: 1000px; cursor: pointer; }
+        .card-inner { transition: transform 0.6s; transform-style: preserve-3d; position: relative; width: 100%; height: 180px; }
+        .card.selected .card-inner { transform: rotateY(180deg); }
+        .card-front, .card-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; align-items: center; justify-content: center; border-radius: 8px; border: 2px solid #4b5563; }
+        .card-back { background-color: #1f2937; color: white; }
+        .card-front { background-color: #f3f4f6; transform: rotateY(180deg); color: #111827; font-weight: bold; }
+    </style>
+</head>
+<body class="bg-gray-900 text-white font-sans min-h-screen p-4">
+    <div class="max-w-2xl mx-auto text-center">
+        <h1 class="text-3xl font-bold mb-4">🔮 실패한 이들을 위한 진짜 인연 찾기</h1>
+        <p class="text-gray-400 mb-8">마음을 집중하고 9장의 카드 중 하나를 선택하세요.</p>
+
+        <div id="card-grid" class="grid grid-cols-3 gap-4 mb-8">
+            </div>
+
+        <div id="result-section" class="hidden bg-gray-800 p-6 rounded-lg text-left">
+            <h2 class="text-2xl font-bold mb-6 text-center text-yellow-400">당신의 11단계 운명 분석 결과</h2>
+            <div id="analysis-list" class="space-y-4 text-sm leading-relaxed"></div>
+            <button onclick="location.reload()" class="mt-8 w-full bg-yellow-600 py-3 rounded-lg font-bold hover:bg-yellow-500 transition">다시 확인하기</button>
+        </div>
+    </div>
+
+    <script>
+        // 11단계 분석 항목 정의
+        const analysisTitles = [
+            "1. 지금까지 진짜 인연을 만나지 못한 이유",
+            "2. 사용자가 새로운 인연을 찾게 된 이유",
+            "3. 앞으로 찾아올 운명적인 만남",
+            "4. 지금까지 몇 번이나 놓친 만남의 기회",
+            "5. 과거 파트너에게 마음이 식은 이유",
+            "6. 지금 사용자에게 호감을 가진 사람이 있다?",
+            "7. 그 사람을 어떻게 대해야 할까?",
+            "8. 그 사람과는 어떤 사랑을 하게 될까?",
+            "9. 그 사람이 사용자에게 끌리게 되는 이유",
+            "10. 그 만남이 결혼까지 갈 확률",
+            "11. 만남을 연애로 만드는 어드바이스"
+        ];
+
+        // 각 단계별 랜덤 풀이 데이터 (DB 대신 사용)
+        const db = [
+            ["과거의 상처로 인한 무의식적 방어기제 때문입니다.", "일과 학업에 너무 치중하여 주변을 살피지 못했습니다.", "운명의 타이밍이 아직 성숙하지 않았기 때문입니다."],
+            ["내면의 성장이 이루어져 사랑을 줄 준비가 되었습니다.", "외로움을 넘어선 자아 실현의 욕구가 커졌기 때문입니다.", "주변 환경의 변화가 새로운 에너지를 불러오고 있습니다."],
+            ["가까운 장소에서 마주칠, 대화가 잘 통하는 지적인 인물입니다.", "전문적인 분야에서 열정적으로 일하는 신뢰감 있는 상대입니다.", "오랜 시간 친구로 지냈던 이가 특별하게 다가옵니다."],
+            ["지난 1년 사이, 두 번의 결정적인 찰나를 놓쳤습니다.", "모임에서 스쳐 지나간 인연이 당신을 기다리고 있었습니다.", "당신의 망설임이 운명의 속도를 늦추었습니다."],
+            ["서로의 가치관 차이가 메워지지 않는 깊은 골을 만들었습니다.", "신뢰의 균열이 생기며 감정의 온도가 급격히 낮아졌습니다.", "서로가 추구하는 미래의 방향이 달랐기 때문입니다."],
+            ["주변에서 당신의 다정한 면모를 지켜보는 인물이 있습니다.", "의외의 장소에서 당신을 짝사랑하는 이가 존재합니다.", "현재로서는 명확하지 않으나 곧 강한 호감을 표시할 이가 나타납니다."],
+            ["꾸밈없는 모습 그대로를 보여주는 것이 가장 큰 무기입니다.", "상대방의 말에 귀를 기울이며 공감하는 태도가 중요합니다.", "적당한 거리감을 유지하며 서서히 스며드는 전략이 필요합니다."],
+            ["서로를 정신적으로 지탱해주는 성숙한 어른의 사랑입니다.", "격정적이고 뜨겁지만 서로의 경계를 존중하는 균형 잡힌 관계입니다.", "평온한 일상을 공유하며 소소한 행복을 찾아가는 사랑입니다."],
+            ["당신이 가진 예기치 못한 반전 매력에 흥미를 느낍니다.", "힘든 순간에도 잃지 않는 당신의 긍정적인 에너지 때문입니다.", "당신의 차분하고 깊이 있는 목소리와 말투에 끌립니다."],
+            ["75% - 서로의 노력에 따라 평생의 동반자가 될 수 있습니다.", "90% - 전생의 인연이 현생에서 결실을 맺는 수준입니다.", "50% - 연애 기간을 통해 서로를 충분히 검증해야 합니다."],
+            ["조급해하지 말고 흐름에 몸을 맡기세요.", "먼저 손을 내미는 용기가 운명을 바꿉니다.", "당신 자신을 먼저 사랑할 때 연애의 문이 열립니다."]
+        ];
+
+        // 카드 생성 및 이벤트 바인딩
+        const grid = document.getElementById('card-grid');
+        for (let i = 1; i <= 9; i++) {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+                <div class="card-inner">
+                    <div class="card-back text-2xl font-serif">M</div>
+                    <div class="card-front">선택</div>
+                </div>
+            `;
+            card.onclick = () => showResult(card);
+            grid.appendChild(card);
+        }
+
+        function showResult(selectedCard) {
+            // 모든 카드 클릭 비활성화 및 효과
+            document.querySelectorAll('.card').forEach(c => c.style.pointerEvents = 'none');
+            selectedCard.classList.add('selected');
+
+            setTimeout(() => {
+                document.getElementById('card-grid').classList.add('hidden');
+                document.getElementById('result-section').classList.remove('hidden');
+                
+                const analysisList = document.getElementById('analysis-list');
+                analysisTitles.forEach((title, index) => {
+                    const randomResult = db[index][Math.floor(Math.random() * db[index].length)];
+                    analysisList.innerHTML += `
+                        <div class="border-b border-gray-700 pb-3">
+                            <h3 class="font-bold text-yellow-500">${title}</h3>
+                            <p class="text-gray-300 mt-1">${randomResult}</p>
+                        </div>
+                    `;
+                });
+            }, 800);
+        }
+    </script>
+</body>
+</html>
